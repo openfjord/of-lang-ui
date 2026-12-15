@@ -1,6 +1,5 @@
-// The layout of a map: where each package, band and box goes. A port of the layout of the
-// ontology's map page (layering.html), adapted to the map that `of-lang ui` sends. Pure
-// functions: no React, no DOM, and the same input always gives the same output.
+// The layout of a map: where each package, band and box goes, from the map that `of-lang ui`
+// sends. Pure functions: no React, no DOM, and the same input always gives the same output.
 import type { components } from "../api/schema.gen";
 
 type Schemas = components["schemas"];

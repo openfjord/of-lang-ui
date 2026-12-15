@@ -1,6 +1,5 @@
 # Publishes a release when a version tag (v0.1.0, v1.2.3, ...) is pushed: the
-# built app, as of-lang-ui_<version>.tar.gz, with its checksum. A release of
-# of-lang downloads it and embeds it in its binary.
+# built app, as of-lang-ui_<version>.tar.gz, with its checksum.
 name: Release
 
 on:

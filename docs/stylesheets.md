@@ -8,17 +8,15 @@ next to each other. A **stylesheet** says how the view looks: the drawing,
 the colors, and exact positions. Any view can be drawn with any stylesheet.
 
 Views and stylesheets are part of the language, with no authority: they
-define nothing, and they change nothing that the package means.
-[Views and stylesheets](https://github.com/openfjord/of-lang/blob/main/language/reference/view.md)
-in the reference gives their format and rules; this page says how
+define nothing, and they change nothing that the package means. The
+reference of the language gives their format and rules; this page says how
 `of-lang ui` draws them. `of-lang check` reads them, and reports what is
 wrong with them as warnings.
 
 ## The package in the examples
 
-Every example on this page presents the package `@acme/platform`,
-in the folder [`examples/platform`](https://github.com/openfjord/of-lang/tree/main/examples/platform) of the of-lang repository. Its definitions are
-in these files:
+Every example on this page presents the package `@acme/platform`. Its
+definitions are in these files:
 
 | File | Kinds | Value types | Links |
 |---|---|---|---|

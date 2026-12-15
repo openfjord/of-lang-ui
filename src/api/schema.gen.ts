@@ -569,7 +569,7 @@ export interface components {
             package?: string;
             future?: boolean;
         };
-        /** @description A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box. */
+        /** @description A view or a stylesheet, as the reference of the language tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box. */
         ViewFile: {
             is?: components["schemas"]["ViewFileSort"];
             title?: string;
