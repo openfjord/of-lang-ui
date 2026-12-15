@@ -1,4 +1,4 @@
-// The side panel: the selected definition or group, the stylesheet, adding definitions, and the problems
+// The side panel: the selected definition or group, the view and its stylesheet, adding definitions, and the problems
 // of the package.
 import { yaml } from "@codemirror/lang-yaml";
 import CodeMirror from "@uiw/react-codemirror";
@@ -11,7 +11,7 @@ import { describeGroup, groupTitleOf } from "./map/groups";
 import type { MapData } from "./map/layout";
 
 type Schemas = components["schemas"];
-type Stylesheet = Schemas["Stylesheet"];
+type ViewFile = Schemas["ViewFile"];
 
 function usePrefersDark(): boolean {
   const query = "(prefers-color-scheme: dark)";
@@ -73,7 +73,6 @@ export function ProblemList({
 type DefinitionProps = {
   readonly name: string;
   readonly version: string;
-  readonly stylesheet: string;
   readonly map: MapData;
   readonly onSelect: (name: string | undefined) => void;
   readonly onUnpin: (name: string) => void;
@@ -171,7 +170,7 @@ export function DefinitionPanel({ name, version, map, onSelect, onUnpin }: Defin
       )}
       {box?.anchor !== undefined && (
         <p className="pinned-note">
-          📌 Pinned in this stylesheet{" "}
+          📌 Pinned in this view{" "}
           <button className="small-button" onClick={() => onUnpin(name)}>
             Unpin
           </button>
@@ -209,8 +208,8 @@ export function DefinitionPanel({ name, version, map, onSelect, onUnpin }: Defin
         <section>
           <h3>Rename</h3>
           <p className="muted small">
-            Renames it in every file of the package: definitions, examples, tests, the manifest and
-            the stylesheets.
+            Renames it in every file of the package: definitions, examples, tests, the manifest,
+            the views and the stylesheets.
           </p>
           <div className="actions">
             <input
@@ -233,74 +232,97 @@ export function DefinitionPanel({ name, version, map, onSelect, onUnpin }: Defin
   );
 }
 
-// ---- the stylesheet
+// ---- views and stylesheets
 
-const NEW_STYLESHEET = `title: My view
+/** What a file of views/ is: a view, which chooses what the map shows, or a stylesheet, which says how it looks. */
+export type ViewFileSort = Schemas["ViewFileSort"];
+
+const NEW_FILE: Record<ViewFileSort, (title: string) => string> = {
+  View: (title) => `is: View
+title: ${title}
+# stylesheet: printed
 # show:
 #   - { tag: privacy }
 # hide:
 #   - { file: defs/names.of.yaml }
+# anchors:
+#   Table: { rightOf: Service }
+`,
+  Stylesheet: (title) => `is: Stylesheet
+title: ${title}
+extends: flat
 # style:
 #   - select: { kind: Service }
 #     color: "light-dark(#cfe3ff, #24425f)"
 #     emphasis: strong
-`;
-
-type StylesheetProps = {
-  readonly name: string;
-  readonly version: string;
-  readonly problems: readonly Problem[];
-  /** Whether styles/<name>.yaml exists: the default map has none */
-  readonly exists: boolean;
-  readonly onOpen: (name: string) => void;
+# anchors:
+#   Service: { x: 0, y: 0 }
+`,
 };
 
-export function StylesheetPanel({
+type ViewFileProps = {
+  readonly is: ViewFileSort;
+  readonly name: string;
+  readonly version: string;
+  /** The problems of the map; the panel shows those of its own file */
+  readonly problems: readonly Problem[];
+  /** Whether views/<name>.yaml exists: the default view and the stylesheets of the tool have none */
+  readonly exists: boolean;
+  /** Whether the file can be made: a stylesheet of the tool cannot */
+  readonly editable: boolean;
+  readonly onOpen: (name: string | undefined) => void;
+};
+
+/** Edits one file of views/ as YAML, lists its problems, and makes a new one. */
+export function ViewFilePanel({
+  is,
   name,
   version,
   problems,
   exists: listed,
+  editable,
   onOpen,
-}: StylesheetProps) {
+}: ViewFileProps) {
   const query = api.useQuery(
     "get",
-    "/stylesheets/{stylesheet}",
-    {
-      params: { path: { stylesheet: name } },
-    },
+    "/views/{name}",
+    { params: { path: { name } } },
     { retry: false, enabled: listed },
   );
   const edit = useEdit();
   const [draft, setDraft] = useState<{ base: string; text: string } | null>(null);
   const [newName, setNewName] = useState("");
+  const word = is === "View" ? "view" : "stylesheet";
+  const file = `views/${name}.yaml`;
 
   const exists = query.data !== undefined;
-  const base = query.data?.text ?? (name === "default" ? "title: Default\n" : NEW_STYLESHEET);
+  const base = query.data?.text ?? NEW_FILE[is](name === "default" ? "Default" : name);
   const text = draft !== null && draft.base === base ? draft.text : null;
   const setText = (t: string | null) => setDraft(t === null ? null : { base, text: t });
   const dirty = text !== null && text !== base;
+  const own = problems.filter((p) => p.file === file);
 
   const save = () =>
-    edit(`Save styles/${name}.yaml`, () =>
-      fetchClient.PUT("/stylesheets/{stylesheet}", {
-        params: { path: { stylesheet: name } },
+    edit(`Save ${file}`, () =>
+      fetchClient.PUT("/views/{name}", {
+        params: { path: { name } },
         body: { baseVersion: version, text: text ?? base },
       }),
     );
   const remove = async () => {
-    if (!window.confirm(`Remove styles/${name}.yaml?`)) return;
-    const ok = await edit(`Remove styles/${name}.yaml`, () =>
-      fetchClient.DELETE("/stylesheets/{stylesheet}", {
-        params: { path: { stylesheet: name }, query: { baseVersion: version } },
+    if (!window.confirm(`Remove ${file}?`)) return;
+    const ok = await edit(`Remove ${file}`, () =>
+      fetchClient.DELETE("/views/{name}", {
+        params: { path: { name }, query: { baseVersion: version } },
       }),
     );
-    if (ok) onOpen("default");
+    if (ok) onOpen(undefined);
   };
   const create = async () => {
-    const ok = await edit(`Make styles/${newName}.yaml`, () =>
-      fetchClient.PUT("/stylesheets/{stylesheet}", {
-        params: { path: { stylesheet: newName } },
-        body: { baseVersion: version, text: NEW_STYLESHEET.replace("My view", newName) },
+    const ok = await edit(`Make views/${newName}.yaml`, () =>
+      fetchClient.PUT("/views/{name}", {
+        params: { path: { name: newName } },
+        body: { baseVersion: version, text: NEW_FILE[is](newName) },
       }),
     );
     if (ok) {
@@ -312,48 +334,58 @@ export function StylesheetPanel({
   return (
     <div className="panel-body">
       <header className="def-head">
-        <h2 className="mono">styles/{name}.yaml</h2>
-        {!exists && !query.isPending && <span className="chip">not made yet</span>}
+        <h2 className="mono">{editable ? file : name}</h2>
+        {editable && !exists && !query.isPending && <span className="chip">not made yet</span>}
       </header>
-      {!exists && name === "default" && (
+      {!editable ? (
         <p className="muted small">
-          The package has no styles/default.yaml, so this is the default map. Saving makes the file;
-          pinning a box does too.
+          {name} comes with of-lang and has no file. Pinning a box makes a stylesheet of the view
+          that extends it.
         </p>
+      ) : (
+        <>
+          {!exists && name === "default" && (
+            <p className="muted small">
+              The package has no views/default.yaml, so this view shows everything. Saving makes the
+              file.
+            </p>
+          )}
+          <section>
+            <h3>Problems</h3>
+            <ProblemList problems={own} />
+          </section>
+          <section>
+            <h3>YAML</h3>
+            <YamlEditor value={text ?? base} onChange={setText} />
+            <div className="actions">
+              <button className="primary" disabled={!dirty && exists} onClick={() => void save()}>
+                Save
+              </button>
+              <button disabled={!dirty} onClick={() => setText(null)}>
+                Revert
+              </button>
+              <span className="spacer" />
+              {exists && (
+                <button className="danger" onClick={() => void remove()}>
+                  Remove
+                </button>
+              )}
+            </div>
+            <p className="muted small">
+              {is === "View"
+                ? "A view chooses what the map shows: show, hide, order, groups, and anchors next to a box. It names its stylesheet."
+                : "A stylesheet says how a view looks: extends flat, hex or 2.5d, style, css, and anchors with positions and gaps, which override the view's."}
+            </p>
+          </section>
+        </>
       )}
       <section>
-        <h3>Problems</h3>
-        <ProblemList problems={problems} />
-      </section>
-      <section>
-        <h3>YAML</h3>
-        <YamlEditor value={text ?? base} onChange={setText} />
-        <div className="actions">
-          <button className="primary" disabled={!dirty && exists} onClick={() => void save()}>
-            Save
-          </button>
-          <button disabled={!dirty} onClick={() => setText(null)}>
-            Revert
-          </button>
-          <span className="spacer" />
-          {exists && (
-            <button className="danger" onClick={() => void remove()}>
-              Remove
-            </button>
-          )}
-        </div>
-        <p className="muted small">
-          The format is in <span className="mono">cli/ui/stylesheets.md</span>: show, hide, order,
-          groups, style, anchors and css.
-        </p>
-      </section>
-      <section>
-        <h3>New stylesheet</h3>
+        <h3>New {word}</h3>
         <div className="actions">
           <input
             className="mono"
             value={newName}
-            placeholder="name, such as privacy"
+            placeholder={is === "View" ? "name, such as privacy" : "name, such as printed"}
             onChange={(e) => setNewName(e.target.value.toLowerCase())}
           />
           <button disabled={!/^[a-z][a-z0-9-]*$/.test(newName)} onClick={() => void create()}>
@@ -365,31 +397,95 @@ export function StylesheetPanel({
   );
 }
 
-/** Writes the anchors of a stylesheet: pin a box, or unpin it. */
-export function usePinning(stylesheet: string, version: string, listed: boolean) {
+type PinningProps = {
+  /** The view on the map, and whether views/<view>.yaml exists */
+  readonly view: string;
+  readonly viewExists: boolean;
+  /** The stylesheet that draws the map, whether it is a file of views/, and what it extends */
+  readonly stylesheet: string;
+  readonly stylesheetExists: boolean;
+  readonly renderer: Schemas["Renderer"];
+  /** The names of the files of views/, so a new stylesheet does not take one */
+  readonly taken: readonly string[];
+  readonly version: string;
+};
+
+/**
+ * Writes anchors: pin a box at a position in the stylesheet, or unpin it. A position is a
+ * stylesheet's to give, so a view drawn with a stylesheet of the tool first gets a stylesheet of
+ * its own, which extends that one, and names it.
+ */
+export function usePinning({
+  view,
+  viewExists,
+  stylesheet,
+  stylesheetExists,
+  renderer,
+  taken,
+  version,
+}: PinningProps) {
   const edit = useEdit();
-  const query = api.useQuery(
+  const sheet = api.useQuery(
     "get",
-    "/stylesheets/{stylesheet}",
-    {
-      params: { path: { stylesheet } },
-    },
-    { retry: false, enabled: listed },
+    "/views/{name}",
+    { params: { path: { name: stylesheet } } },
+    { retry: false, enabled: stylesheetExists },
   );
-  return (name: string, anchor: Schemas["Anchor"] | null) => {
-    const current: Stylesheet = query.data?.stylesheet ?? { title: "Default" };
-    const anchors = { ...(current.anchors ?? {}) };
+  const viewFile = api.useQuery(
+    "get",
+    "/views/{name}",
+    { params: { path: { name: view } } },
+    { retry: false, enabled: viewExists },
+  );
+  const put = (name: string, file: ViewFile, baseVersion: string) =>
+    fetchClient.PUT("/views/{name}", {
+      params: { path: { name } },
+      body: { baseVersion, file },
+    });
+  const withAnchor = (file: ViewFile, name: string, anchor: Schemas["Anchor"] | null): ViewFile => {
+    const anchors = { ...(file.anchors ?? {}) };
     if (anchor === null) delete anchors[name];
     else anchors[name] = anchor;
-    const next: Stylesheet = { ...current, anchors };
+    const next: ViewFile = { ...file, anchors };
     if (Object.keys(anchors).length === 0) delete next.anchors;
-    return edit(anchor === null ? `Unpin ${name}` : `Pin ${name}`, () =>
-      fetchClient.PUT("/stylesheets/{stylesheet}", {
-        params: { path: { stylesheet } },
-        body: { baseVersion: version, stylesheet: next },
-      }),
-    );
+    return next;
   };
+
+  return (name: string, anchor: Schemas["Anchor"] | null) => {
+    const own: ViewFile = sheet.data?.file ?? {};
+    const inView = viewFile.data?.file?.anchors?.[name] !== undefined;
+    if (anchor === null) {
+      // Unpin from the stylesheet when it places the box, or else from the view.
+      if (own.anchors?.[name] === undefined && inView && viewFile.data !== undefined) {
+        const file = viewFile.data.file;
+        return edit(`Unpin ${name}`, () => put(view, withAnchor(file, name, null), version));
+      }
+      return edit(`Unpin ${name}`, () => put(stylesheet, withAnchor(own, name, null), version));
+    }
+    if (stylesheetExists) {
+      return edit(`Pin ${name}`, () => put(stylesheet, withAnchor(own, name, anchor), version));
+    }
+    const made = makeName(`${view}-${renderer === "2.5d" ? "board" : renderer}`, taken);
+    const fresh: ViewFile = withAnchor(
+      { is: "Stylesheet", title: `${view} on ${renderer}`, extends: renderer },
+      name,
+      anchor,
+    );
+    const named: ViewFile = { ...(viewFile.data?.file ?? { is: "View" }), stylesheet: made };
+    return edit(`Pin ${name} in a new stylesheet, views/${made}.yaml`, async () => {
+      const first = await put(made, fresh, version);
+      if (first.error !== undefined) return first;
+      return put(view, named, first.data.version);
+    });
+  };
+}
+
+/** Returns a name for a new file of views/ that no file has yet. */
+function makeName(want: string, taken: readonly string[]): string {
+  if (!taken.includes(want)) return want;
+  for (let i = 2; ; i++) {
+    if (!taken.includes(`${want}-${i}`)) return `${want}-${i}`;
+  }
 }
 
 // ---- adding definitions

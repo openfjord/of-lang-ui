@@ -7,6 +7,7 @@ const rootRoute = createRootRoute({ component: Outlet });
 // Reads the view from the URL, dropping anything that is not part of it.
 function readSearch(raw: Record<string, unknown>): AppSearch {
   const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
+  const view = text(raw["v"]);
   const s = text(raw["s"]);
   const sel = text(raw["sel"]);
   const group = text(raw["group"]);
@@ -15,12 +16,12 @@ function readSearch(raw: Record<string, unknown>): AppSearch {
     ? raw["open"].filter((v): v is string => typeof v === "string" && v !== "")
     : [];
   return {
+    ...(view !== undefined ? { v: view } : {}),
     ...(s !== undefined ? { s } : {}),
     ...(sel !== undefined ? { sel } : {}),
     ...(group !== undefined ? { group } : {}),
     ...(tab !== undefined ? { tab } : {}),
     ...(raw["arrows"] === "all" ? { arrows: "all" as const } : {}),
-    ...(raw["view"] === "hex" || raw["view"] === "hex-2.5d" ? { view: raw["view"] } : {}),
     ...(open.length > 0 ? { open } : {}),
   };
 }

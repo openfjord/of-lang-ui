@@ -8,7 +8,7 @@ tool, serves this app and the API that it calls. A release of of-lang embeds a
 release of this app in its binary, so a user of of-lang needs nothing from
 this repository.
 
-- [Stylesheets](docs/stylesheets.md) tell how the map draws a package.
+- [Views and stylesheets](docs/stylesheets.md) tell how the map draws a package.
 - The API between the server and the app is an OpenAPI contract that of-lang
   holds, in `cli/api/ui.openapi.yaml`. The app's TypeScript types,
   `src/api/schema.gen.ts`, are generated from it.

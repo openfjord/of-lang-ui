@@ -12,7 +12,7 @@ not here: `of-lang ui` in the of-lang repository serves the app and its API.
 | `src/` | The app: React and TypeScript |
 | `src/map/` | Laying out and drawing the map |
 | `src/api/schema.gen.ts` | Types generated from the API contract; never edit it by hand |
-| `docs/stylesheets.md` | The format of stylesheets |
+| `docs/stylesheets.md` | How the app draws views and stylesheets; their format is in of-lang's `language/reference/view.md` |
 
 ## The API contract
 
@@ -23,7 +23,7 @@ change the API, change the contract and the server in of-lang, then run
 ## Every change
 
 1. **Docs.** When the format of stylesheets changes, change
-   `docs/stylesheets.md`.
+   `docs/stylesheets.md`, after the reference in of-lang.
 2. **Checks.** All of these must pass before you commit:
 
    ```bash

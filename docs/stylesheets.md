@@ -1,18 +1,22 @@
-# Stylesheets of `of-lang ui`
+# Views and stylesheets of `of-lang ui`
 
 **Draft.** `of-lang ui` reads this format, and may still change it.
 
-`of-lang ui` draws the definitions of a package as a map. A stylesheet
-changes that map: what it shows, how it groups and orders it, and how it
-looks.
+`of-lang ui` draws a package as a map. A **view** chooses what the map
+shows: what to show and hide, how to group and order it, and where boxes go
+next to each other. A **stylesheet** says how the view looks: the drawing,
+the colors, and exact positions. Any view can be drawn with any stylesheet.
 
-A stylesheet is a plain YAML file in a small format of its own. It is not
-part of the language: it holds no statements, `of-lang check` does not read
-it, and it changes nothing that the package means.
+Views and stylesheets are part of the language, with no authority: they
+define nothing, and they change nothing that the package means.
+[Views and stylesheets](https://github.com/openfjord/of-lang/blob/main/language/reference/view.md)
+in the reference gives their format and rules; this page says how
+`of-lang ui` draws them. `of-lang check` reads them, and reports what is
+wrong with them as warnings.
 
 ## The package in the examples
 
-Every example on this page is a stylesheet of the package `@acme/platform`,
+Every example on this page presents the package `@acme/platform`,
 in the folder [`examples/platform`](https://github.com/openfjord/of-lang/tree/main/examples/platform) of the of-lang repository. Its definitions are
 in these files:
 
@@ -29,9 +33,10 @@ in these files:
 The package has two tags, `privacy` and `backups`. It uses the kind `Team`
 from its dependency `@acme/org`.
 
-## The default map
+## The default view
 
-With no stylesheet, `of-lang ui` draws the default map:
+With no view, `of-lang ui` draws every definition with the stylesheet
+`flat`, the map of boxes:
 
 - The package is a large box. Each file of `defs/` is a band in it, with the
   name of the file on top. `@acme/org` is a smaller box beside it, which
@@ -48,36 +53,48 @@ With no stylesheet, `of-lang ui` draws the default map:
 - The tags `privacy` and `backups` are switches above the map. Switch off
   `backups`, and the boxes that only `backups` tags leave the map.
 
-## A first stylesheet
+## A first view
 
 ```yaml
-# styles/privacy.yaml
+# views/privacy.yaml
+is: View
 title: Privacy
+stylesheet: printed
 show:
   - { tag: privacy }
+```
+
+```yaml
+# views/printed.yaml
+is: Stylesheet
+title: Printed
+extends: flat
 style:
   - select: { kind: DataClass }
     color: crimson
 ```
 
-The map of this stylesheet shows only what carries the tag `privacy`, so
-`Region`, `Backup` and the rest of the backups leave it. The box of
-`DataClass` is crimson.
+The view shows only what carries the tag `privacy`, so `Region`, `Backup` and
+the rest of the backups leave the map. It draws with the stylesheet
+`printed`, which makes the box of `DataClass` crimson.
 
-## Where stylesheets are
+## Where views and stylesheets are
 
-Each stylesheet is a file in the folder `styles/` of the package. The name of
-the file, without `.yaml`, is the name of the stylesheet: `styles/privacy.yaml`
-is the stylesheet `privacy`. A name is lowercase letters, digits and hyphens,
-and starts with a letter.
+Each view and each stylesheet is a file in the folder `views/` of the
+package, and says which it is with `is: View` or `is: Stylesheet`. The name
+of the file, without `.yaml`, is its name: `views/privacy.yaml` is the view
+`privacy`. A name is lowercase letters, digits and hyphens, and starts with
+a letter.
 
-`of-lang ui` opens `styles/default.yaml` first, when the package has it.
-Without it, it opens the default map.
+`of-lang ui` opens the view `default` first, from `views/default.yaml`.
+Without that file, `default` shows every definition. The pickers above the
+map choose a different view, and draw it with a different stylesheet: one
+of `views/`, or one that comes with of-lang.
 
 ## Selectors
 
-A selector chooses definitions. Each key of `show`, `hide`, `groups` and
-`style` takes selectors. A selector is an object of conditions, written
+A selector chooses definitions. `show`, `hide` and `groups` of a view, and
+`style` of a stylesheet, take selectors. A selector is an object of conditions, written
 between braces:
 
 ```yaml
@@ -112,19 +129,29 @@ A list of selectors chooses what meets one of them:
 A name in a selector is a definition of the package, or one that it
 imports, such as `Team`.
 
-## The keys of a stylesheet
+## The keys of a view
 
-### `title` and `description`
+#### `title` and `description`
 
 ```yaml
 title: Privacy
 description: What a privacy review reads.
 ```
 
-The map shows the title in its list of stylesheets, and the description
-under it. Without a title, the map shows the name of the file.
+The picker shows the title, and the description under it. Without a title,
+it shows the name of the file. A stylesheet has them too.
 
-### `show`
+#### `stylesheet`
+
+```yaml
+stylesheet: printed
+```
+
+The stylesheet that draws the view: one of `views/`, or `flat`, `hex` or
+`2.5d`. Without it, the view draws with `flat`. The stylesheet picker draws
+the view with a different one, without changing the file.
+
+#### `show`
 
 ```yaml
 show:
@@ -134,7 +161,7 @@ show:
 The map shows only what the list chooses. Without `show`, it shows every
 definition.
 
-### `hide`
+#### `hide`
 
 ```yaml
 show:
@@ -151,7 +178,7 @@ choose a definition, it is hidden.
 An arrow shows only when the boxes at both of its ends show. Hide `Table`,
 and `holdsData`, `readsTable` and `writesTable` leave the map with it.
 
-### `order`
+#### `order`
 
 ```yaml
 order:
@@ -162,7 +189,7 @@ order:
 The band of `defs/table.of.yaml` comes first, then the band of
 `defs/service.of.yaml`. The other bands follow, in the default order.
 
-### `groups`
+#### `groups`
 
 ```yaml
 groups:
@@ -176,13 +203,37 @@ groups:
       - { kind: DataClass }
 ```
 
-Each group is a band that the stylesheet adds. `Service`, `PublicService`
+Each group is a band that the view adds. `Service`, `PublicService`
 and `SharedService` move from the band of `defs/service.of.yaml` into a band
 named Services. `Table` and `DataClass` move into a band named Data. The
 groups come before the bands of the files, in the order of the list. A
 definition that two groups choose is in the first one.
 
-### `style`
+#### `anchors`
+
+Next to a box only: see [anchors](#anchors).
+
+## The keys of a stylesheet
+
+#### `extends`
+
+```yaml
+extends: hex
+```
+
+The drawing that the stylesheet starts from, one of the three that come
+with of-lang. Without it, `flat`.
+
+| Stylesheet | Draws |
+|---|---|
+| `flat` | the map of boxes: bands of boxes, with arrows between them |
+| `hex` | a map of hexagons: each definition is a cell, next to what it links to, and files and packages are areas of cells |
+| `2.5d` | the hexagons in perspective, as in a photo of a board game: the selected cell and the cells its arrows reach rise by their number of links, and arrows are arcs |
+
+`hex` and `2.5d` are prototypes: of the keys below, they use only `css`, so
+far. `style` and `anchors` draw on `flat`.
+
+#### `style`
 
 ```yaml
 style:
@@ -223,7 +274,7 @@ A color with no `light-dark()` is the same on light and dark pages. The map
 keeps the text of a box readable on its color: dark text on a light color,
 light text on a dark one.
 
-### `css`
+#### `css`
 
 `css` is CSS for what the properties cannot say.
 The map adds it to its page as it is.
@@ -245,23 +296,43 @@ orange. The map marks its parts so that CSS can choose them:
 
 `of-lang ui` does not check `css`.
 
-### `anchors`
+#### `anchors`
 
-The default map packs the boxes of each band into columns, and you do not
-choose where a box goes. An anchor pins a box: at a position of its own, or
-next to a different box. The other boxes of the band pack around the
-anchored ones.
+Positions, and gaps, that make the view's anchors specific: see
+[anchors](#anchors).
+
+## Anchors
+
+The map packs the boxes of each band into columns, and you do not choose
+where a box goes. An anchor places a box: next to a different box, or at a
+position of its own. The other boxes of the band pack around the anchored
+ones.
+
+A view and a stylesheet both have `anchors`. A view says where boxes go in
+relation to each other, which holds whatever the map looks like, so its
+anchors are next to a box only. A stylesheet makes them specific: a
+position, or a gap. Where both anchor one box, the stylesheet wins.
 
 ```yaml
+# views/privacy.yaml
+anchors:
+  PublicService: { below: Service }
+  DataClass:     { below: Table }
+```
+
+```yaml
+# views/printed.yaml
 anchors:
   Service:   { x: 0, y: 0 }
-  Table:     { rightOf: Service }
   DataClass: { below: Table, gap: 60 }
 ```
 
+Drawn with `printed`, `Service` is at the top left of its band,
+`PublicService` is below it, and `DataClass` is 60 below `Table`.
+
 `anchors` maps the name of a box to where it goes: a kind, a value type, an
-action or an actor. An arrow follows its boxes. A package and a band can
-have an anchor too ([packages and bands](#packages-and-bands)).
+action or an actor. An arrow follows its boxes. A stylesheet can place a
+package and a band too ([packages and bands](#packages-and-bands)).
 
 **A position.** `{ x: 0, y: 0 }` puts the top left corner of `Service` at
 the top left corner of its band. `x` goes right and `y` goes down, in the
@@ -294,7 +365,7 @@ anchors:
 ```
 
 **Around the anchors.** In each band, the anchored boxes go first. The
-other boxes pack into columns as in the default map, in the space that the
+other boxes pack into columns as with no anchors, in the space that the
 anchored boxes leave free, and the band grows to hold them all. A kind is
 still above the kinds that extend it, unless an anchor says otherwise.
 
@@ -302,11 +373,14 @@ An anchor of a hidden box has no effect. When the box that another box is
 next to is hidden, the other box packs as if it had no anchor.
 
 In the map, you can drag a box and pin it there. `of-lang ui` then writes a
-position for it in `anchors`, and unpinning it removes the position.
+position for it in the `anchors` of the stylesheet, and unpinning it removes
+the position. A view drawn with `flat`, which has no file, first gets a
+stylesheet of its own: `views/<view>-flat.yaml`, which extends `flat`, and
+the view names it in `stylesheet`.
 
-#### Packages and bands
+### Packages and bands
 
-A package and a band take a position only, never next to a box:
+Only a stylesheet places a package or a band, and only by a position:
 
 ```yaml
 anchors:
@@ -322,39 +396,40 @@ from the top left corner of the inside of its package, so when the package
 moves, the band moves with it. The other packages and bands pack around the
 pinned ones. Drag a package or a band by its title in the map to pin it.
 
-## What `of-lang ui` checks
+## What is checked
 
-`of-lang ui` checks a stylesheet each time it reads it, and shows what it
-finds beside the map. A stylesheet with errors still draws: the map leaves
+`of-lang ui` checks the view and its stylesheet each time it draws them, and
+shows what it finds beside the map; `of-lang check` finds the same. Each
+problem is a warning: a view with problems still draws, and the map leaves
 out what it cannot use.
 
-Errors:
-
-- a key that this page does not describe
-- `title`, `description` or `css` that is not a string
+- a file of `views/` that is not named as above, or that does not say
+  `is: View` or `is: Stylesheet`
+- a key that is not a key of a view, in a view, or of a stylesheet, in a
+  stylesheet, such as `style` in a view
+- `title`, `description`, `stylesheet`, `extends` or `css` that is not a
+  string
 - a selector that is not an object with one condition or more, or a
   condition that [selectors](#selectors) does not list
 - a name that is not a definition of that sort which the package can use,
   such as `{ kind: holdsData }`, since `holdsData` is a link
 - a tag that the package does not have, a file that is not in `defs/`, or a
   package that is neither the package nor a dependency
+- a `stylesheet` that is neither a stylesheet of `views/` nor `flat`, `hex`
+  or `2.5d`, and an `extends` that is not one of these three
 - an item of `order` that is not a file of `defs/`, or that is there twice
 - a group with no `title` or no `select`, or two groups with the same title
 - an item of `style` with no `select` or no property, a `color` that is
   not a color of CSS, or an `emphasis` or `collapsed` with a value that the
   table of properties does not list
-
 - an anchor of a name that is not a box, a package or a band, such as
   `holdsData`, since a link is an arrow
-- an anchor of a package or a band that is not a position
-- an anchor that is neither a position nor next to one box: `x` with no
-  `y`, a position and `rightOf` together, or `rightOf` and `below`
-  together
+- an anchor of a view with a position or a gap, or of a package or a band
+- an anchor of a stylesheet that is neither a position nor next to one box:
+  `x` with no `y`, a position and `rightOf` together, or `rightOf` and
+  `below` together; and an anchor of a package or a band that is not a
+  position
 - anchors that go round in a circle, such as `Table` right of `Service` and
   `Service` left of `Table`
-
-Warnings:
-
-- two boxes with positions that overlap
 - a selector that chooses nothing, such as `{ extends: Table }`, since no
   kind extends `Table`

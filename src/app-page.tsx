@@ -1,5 +1,5 @@
-// The one page of the app: a bar on top, the map, and the side panel. The stylesheet, the
-// selected definition or group and the open tab are in the URL, so a link opens the same view.
+// The one page of the app: a bar on top, the map, and the side panel. The view, its stylesheet,
+// the selected definition or group and the open tab are in the URL, so a link opens the same map.
 import { Tabs } from "@base-ui/react/tabs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -13,23 +13,24 @@ import {
   DefinitionPanel,
   GroupPanel,
   ProblemsPanel,
-  StylesheetPanel,
   usePinning,
+  ViewFilePanel,
 } from "./panels";
 
-export type Tab = "selected" | "stylesheet" | "add" | "problems";
+export type Tab = "selected" | "view" | "stylesheet" | "add" | "problems";
 
-export const TABS: readonly Tab[] = ["selected", "stylesheet", "add", "problems"];
+export const TABS: readonly Tab[] = ["selected", "view", "stylesheet", "add", "problems"];
 
 export type AppSearch = {
+  /** The view of views/ on the map; without it, default */
+  readonly v?: string;
+  /** The stylesheet that draws the view, in place of the one the view names */
   readonly s?: string;
   readonly sel?: string;
   /** The package or folder selected on the hexagon map when zoomed out (see map/groups.ts) */
   readonly group?: string;
   readonly tab?: Tab;
   readonly arrows?: "all";
-  /** The map on hexagons, a prototype, instead of the map of boxes: flat, or in 2.5D */
-  readonly view?: "hex" | "hex-2.5d";
   /** The packages drawn open; every other package is a closed card with its README */
   readonly open?: readonly string[];
 };
@@ -41,15 +42,28 @@ export function AppPage() {
   useLiveUpdates(queryClient);
   const { hiddenTags, toggleTag, notice, say, sideOpen, setSideOpen } = useUI();
 
-  const stylesheet = search.s ?? "default";
+  const view = search.v ?? "default";
   const pkg = api.useQuery("get", "/package");
-  const map = api.useQuery("get", "/maps/{stylesheet}", {
-    params: { path: { stylesheet } },
+  const map = api.useQuery("get", "/maps/{view}", {
+    params: { path: { view }, query: search.s !== undefined ? { stylesheet: search.s } : {} },
   });
   const problems = api.useQuery("get", "/problems");
   const version = pkg.data?.version ?? "";
-  const listed = pkg.data?.stylesheets.some((x) => x.name === stylesheet) ?? false;
-  const pin = usePinning(stylesheet, version, listed);
+  const files = pkg.data?.views ?? [];
+  const views = files.filter((f) => f.is === "View");
+  const sheets = files.filter((f) => f.is === "Stylesheet");
+  const stylesheet = map.data?.stylesheet ?? "flat";
+  const viewExists = views.some((f) => f.name === view);
+  const stylesheetExists = sheets.some((f) => f.name === stylesheet);
+  const pin = usePinning({
+    view,
+    viewExists,
+    stylesheet,
+    stylesheetExists,
+    renderer: map.data?.renderer ?? "flat",
+    taken: files.map((f) => f.name),
+    version,
+  });
 
   // Changes the view; a key set to undefined leaves the URL.
   const go = (next: { [K in keyof AppSearch]?: AppSearch[K] | undefined }) =>
@@ -70,9 +84,11 @@ export function AppPage() {
       <main className="page">
         <h1>of-lang ui</h1>
         <p>
-          {map.error ? `There is no stylesheet ${stylesheet}. ` : "The package could not be read. "}
-          <button className="link" onClick={() => go({ s: undefined })}>
-            Open the default map
+          {map.error
+            ? `There is no view ${view}${search.s !== undefined ? `, or no stylesheet ${search.s}` : ""}. `
+            : "The package could not be read. "}
+          <button className="link" onClick={() => go({ v: undefined, s: undefined })}>
+            Open the default view
           </button>
         </p>
       </main>
@@ -89,28 +105,50 @@ export function AppPage() {
     m.packages.map((x) => x.name).filter((name) => !(search.open ?? []).includes(name)),
   );
   const tab: Tab =
-    search.tab ??
-    (search.sel !== undefined || search.group !== undefined ? "selected" : "stylesheet");
+    search.tab ?? (search.sel !== undefined || search.group !== undefined ? "selected" : "view");
+  const flat = m.renderer === "flat";
 
   return (
     <div className="app">
       <header className="bar">
         <strong className="mono">{p.name}</strong>
         <span className="muted">{p.packageVersion}</span>
-        <label className="picker">
-          Stylesheet{" "}
+        <label className="picker" title="What the map shows">
+          View{" "}
           <select
-            value={stylesheet}
-            onChange={(e) => go({ s: e.target.value === "default" ? undefined : e.target.value })}
+            value={view}
+            onChange={(e) =>
+              go({ v: e.target.value === "default" ? undefined : e.target.value, s: undefined })
+            }
           >
-            {!p.stylesheets.some((s) => s.name === "default") && (
-              <option value="default">default map</option>
+            {!viewExists && view !== "default" && <option value={view}>{view}</option>}
+            {!views.some((f) => f.name === "default") && (
+              <option value="default">everything</option>
             )}
-            {p.stylesheets.map((s) => (
-              <option key={s.name} value={s.name}>
-                {s.title}
+            {views.map((f) => (
+              <option key={f.name} value={f.name}>
+                {f.title}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="picker" title="How the map looks">
+          Stylesheet{" "}
+          <select value={stylesheet} onChange={(e) => go({ s: e.target.value })}>
+            <optgroup label="of the package">
+              {sheets.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.title}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="of of-lang">
+              {p.builtinStylesheets.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
         {m.tags.length > 0 && (
@@ -135,27 +173,6 @@ export function AppPage() {
           />
           all arrows
         </label>
-        <label className="tag-switch" title="Show the map on hexagons, a prototype">
-          <input
-            type="checkbox"
-            checked={search.view !== undefined}
-            onChange={(e) => go({ view: e.target.checked ? "hex" : undefined })}
-          />
-          hexagons
-        </label>
-        {search.view !== undefined && (
-          <label
-            className="tag-switch"
-            title="Show the hexagons in perspective, raise the cells at the ends of the arrows, and draw arrows as arcs"
-          >
-            <input
-              type="checkbox"
-              checked={search.view === "hex-2.5d"}
-              onChange={(e) => go({ view: e.target.checked ? "hex-2.5d" : "hex" })}
-            />
-            2.5D
-          </label>
-        )}
         <span className="spacer" />
         {notice !== null && (
           <span className={`notice ${notice.kind}`}>
@@ -184,10 +201,10 @@ export function AppPage() {
         </button>
       </header>
       <main className={sideOpen ? "main" : "main side-closed"}>
-        {search.view !== undefined ? (
+        {!flat ? (
           <HexView
-            key={search.view}
-            depth={search.view === "hex-2.5d"}
+            key={m.renderer}
+            depth={m.renderer === "2.5d"}
             map={m}
             selected={search.sel}
             hiddenTags={hiddenTags}
@@ -222,12 +239,13 @@ export function AppPage() {
           >
             <Tabs.List className="tabs">
               <Tabs.Tab value="selected">Selected</Tabs.Tab>
+              <Tabs.Tab value="view">View</Tabs.Tab>
               <Tabs.Tab value="stylesheet">Stylesheet</Tabs.Tab>
               <Tabs.Tab value="add">Add</Tabs.Tab>
               <Tabs.Tab value="problems">Problems{errors > 0 ? ` (${errors})` : ""}</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="selected">
-              {search.group !== undefined && search.view !== undefined ? (
+              {search.group !== undefined && !flat ? (
                 <GroupPanel
                   key={search.group}
                   groupKey={search.group}
@@ -238,28 +256,42 @@ export function AppPage() {
               ) : search.sel === undefined ? (
                 <p className="panel-body muted">
                   Click a box to see its definition and its arrows. Drag a box to pin it in the
-                  stylesheet. Drag the background to pan, and scroll to zoom.
+                  stylesheet. Drag the background to pan, and scroll to zoom. The View tab chooses
+                  what the map shows, and the Stylesheet tab how it looks.
                 </p>
               ) : (
                 <DefinitionPanel
                   key={search.sel}
                   name={search.sel}
                   version={version}
-                  stylesheet={stylesheet}
                   map={m}
                   onSelect={select}
                   onUnpin={(name) => void pin(name, null)}
                 />
               )}
             </Tabs.Panel>
+            <Tabs.Panel value="view">
+              <ViewFilePanel
+                is="View"
+                exists={viewExists}
+                editable
+                key={`view:${view}`}
+                name={view}
+                version={version}
+                problems={m.problems ?? []}
+                onOpen={(name) => go({ v: name, s: undefined })}
+              />
+            </Tabs.Panel>
             <Tabs.Panel value="stylesheet">
-              <StylesheetPanel
-                exists={listed}
-                key={stylesheet}
+              <ViewFilePanel
+                is="Stylesheet"
+                exists={stylesheetExists}
+                editable={!p.builtinStylesheets.some((name) => name === stylesheet)}
+                key={`sheet:${stylesheet}`}
                 name={stylesheet}
                 version={version}
                 problems={m.problems ?? []}
-                onOpen={(name) => go({ s: name === "default" ? undefined : name })}
+                onOpen={(name) => go({ s: name })}
               />
             </Tabs.Panel>
             <Tabs.Panel value="add">

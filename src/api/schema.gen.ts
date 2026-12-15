@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The package, its files, tags, dependencies and stylesheets */
+        /** The package, its files, tags, dependencies, views and stylesheets */
         get: operations["getPackage"];
         put?: never;
         post?: never;
@@ -38,7 +38,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/maps/{stylesheet}": {
+    "/maps/{view}": {
         parameters: {
             query?: never;
             header?: never;
@@ -46,8 +46,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The map that a stylesheet gives, ready to lay out
-         * @description The server applies the stylesheet: it chooses what the map shows, puts each box in its band, and gives each box and arrow its style. The app lays out the boxes and routes the arrows. `default` gives the default map when the package has no `styles/default.yaml`.
+         * The map of a view, drawn with a stylesheet, ready to lay out
+         * @description The server applies the view and the stylesheet: it chooses what the map shows, puts each box in its band, gives each box and arrow its style, and places what the anchors place. The app lays out the rest and routes the arrows, as the map's `renderer` says. The view `default` shows everything when the package has no `views/default.yaml`. Without `stylesheet`, the view draws with the stylesheet that it names, or with `flat`.
          */
         get: operations["getMap"];
         put?: never;
@@ -120,26 +120,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stylesheets/{stylesheet}": {
+    "/views/{name}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The name of a stylesheet, its file name without `.yaml` */
-                stylesheet: components["parameters"]["StylesheetName"];
+                /** @description The name of a file of `views/`, without `.yaml` */
+                name: components["parameters"]["ViewFileName"];
             };
             cookie?: never;
         };
-        /** One stylesheet, as an object and as YAML text */
-        get: operations["getStylesheet"];
+        /** One file of views/, a view or a stylesheet, as an object and as YAML text */
+        get: operations["getViewFile"];
         /**
-         * Write a stylesheet, making it when it does not exist
-         * @description Give either `stylesheet`, the whole stylesheet as an object, or `text`, its YAML text. With `stylesheet`, the server keeps the comments of each key whose value did not change.
+         * Write a file of views/, making it when it does not exist
+         * @description Give either `file`, the whole file as an object, or `text`, its YAML text. With `file`, the server keeps the comments of each key whose value did not change.
          */
-        put: operations["putStylesheet"];
+        put: operations["putViewFile"];
         post?: never;
-        /** Remove the file of a stylesheet */
-        delete: operations["deleteStylesheet"];
+        /** Remove a file of views/ */
+        delete: operations["deleteViewFile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -171,7 +171,12 @@ export interface components {
     schemas: {
         /** @description The version of the files of the package, which changes with each change to them. It is not the `version` of the manifest. */
         Version: string;
-        StylesheetName: string;
+        ViewFileName: string;
+        /**
+         * @description How the app draws a map, from the stylesheet of the tool that the stylesheet extends
+         * @enum {string}
+         */
+        Renderer: "flat" | "hex" | "2.5d";
         /**
          * @description What a statement is, from its `is:` key
          * @enum {string}
@@ -191,7 +196,10 @@ export interface components {
             files: string[];
             tags: components["schemas"]["Tag"][];
             dependencies: components["schemas"]["Dependency"][];
-            stylesheets: components["schemas"]["StylesheetEntry"][];
+            /** @description The files of `views/`, by name */
+            views: components["schemas"]["ViewFileEntry"][];
+            /** @description The stylesheets that come with the tool, which have no file */
+            builtinStylesheets: components["schemas"]["Renderer"][];
         };
         Dependency: {
             name: string;
@@ -201,11 +209,15 @@ export interface components {
              */
             version: string;
         };
-        StylesheetEntry: {
-            name: components["schemas"]["StylesheetName"];
+        ViewFileEntry: {
+            name: components["schemas"]["ViewFileName"];
+            /** @description What the file is; left out when it does not say */
+            is?: components["schemas"]["ViewFileSort"];
             title: string;
             description?: string;
         };
+        /** @enum {string} */
+        ViewFileSort: "View" | "Stylesheet";
         Tag: {
             name: string;
             description: string;
@@ -214,7 +226,7 @@ export interface components {
             /** @enum {string} */
             severity: "error" | "warning";
             /**
-             * @description The rule of the reference that the problem breaks; none for a problem of a stylesheet
+             * @description The rule of the reference that the problem breaks; a VW rule for a problem of views/
              * @example LK3
              */
             rule?: string;
@@ -229,8 +241,11 @@ export interface components {
             problems: components["schemas"]["Problem"][];
         };
         Map: {
-            /** @description The stylesheet that gave the map; `default` for the default map */
-            stylesheet: components["schemas"]["StylesheetName"];
+            /** @description The view that the map shows */
+            view: components["schemas"]["ViewFileName"];
+            /** @description The stylesheet that draws the map, of `views/` or of the tool */
+            stylesheet: string;
+            renderer: components["schemas"]["Renderer"];
             title: string;
             version: components["schemas"]["Version"];
             /** @description The package first, then each dependency that holds a box */
@@ -240,7 +255,7 @@ export interface components {
                 own: boolean;
                 /** @description The README.md at the top of the package, as written, or an empty string when the package has none */
                 readme: string;
-                /** @description Where the stylesheet pins the package: its top left corner on the map. Left out when it is not pinned. */
+                /** @description Where the stylesheet places the package: its top left corner on the map. Left out when it is not pinned. */
                 anchor?: components["schemas"]["PositionAnchor"];
             }[];
             /** @description In the order the map draws them */
@@ -251,7 +266,7 @@ export interface components {
             tags: components["schemas"]["Tag"][];
             /** @description The `css` of the stylesheet, as written */
             css?: string;
-            /** @description What `of-lang ui` finds in the stylesheet itself */
+            /** @description What is wrong with the view and the stylesheet; each is a warning */
             problems?: components["schemas"]["Problem"][];
         };
         Band: {
@@ -262,9 +277,9 @@ export interface components {
             file?: string;
             /** @description The folder of that file, so the app can nest bands as the files are on disk */
             folder?: string;
-            /** @description The title of the group, for a band that a stylesheet adds */
+            /** @description The title of the group, for a band that a view adds */
             group?: string;
-            /** @description Where the stylesheet pins the band: its top left corner, from the top left corner of the inside of its package. Left out when it is not pinned. */
+            /** @description Where the stylesheet places the band: its top left corner, from the top left corner of the inside of its package. Left out when it is not pinned. */
             anchor?: components["schemas"]["PositionAnchor"];
         };
         Box: {
@@ -282,7 +297,7 @@ export interface components {
             extends?: string;
             rows: components["schemas"]["Row"][];
             style: components["schemas"]["Style"];
-            /** @description Where the stylesheet pins the box. `band` is already the band that the anchor moves it into. The server leaves out an anchor that has no effect: of a hidden box, or next to a hidden box. */
+            /** @description Where the view or the stylesheet places the box. `band` is already the band that the anchor moves it into. The server leaves out an anchor that has no effect: of a hidden box, or next to a hidden box. */
             anchor?: components["schemas"]["Anchor"];
         };
         /** @description A field of a kind, a link it counts, or one value of a value type that lists its values (`enum`) */
@@ -364,7 +379,7 @@ export interface components {
             operations: components["schemas"]["Operation"][];
         };
         Operation: components["schemas"]["RenameOperation"] | components["schemas"]["AddKindOperation"] | components["schemas"]["AddLinkOperation"] | components["schemas"]["SetExtendsOperation"] | components["schemas"]["SetLinkCountOperation"] | components["schemas"]["SetFieldOperation"] | components["schemas"]["RemoveFieldOperation"] | components["schemas"]["MoveOperation"] | components["schemas"]["SetTagsOperation"];
-        /** @description Renames a statement and every reference to it in the package: in definitions, facts, tests, docs, exports and stylesheets. */
+        /** @description Renames a statement and every reference to it in the package: in definitions, facts, tests, docs, exports and views/. */
         RenameOperation: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -477,7 +492,7 @@ export interface components {
         };
         Error: {
             message: string;
-            /** @description For text that the server cannot read as a statement or a stylesheet */
+            /** @description For text that the server cannot read as a statement or a file of views/ */
             problems?: components["schemas"]["Problem"][];
         };
         Selector: {
@@ -493,9 +508,13 @@ export interface components {
             future?: boolean;
             pending?: boolean;
         };
-        Stylesheet: {
+        /** @description A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box. */
+        ViewFile: {
+            is?: components["schemas"]["ViewFileSort"];
             title?: string;
             description?: string;
+            stylesheet?: string;
+            extends?: components["schemas"]["Renderer"];
             show?: components["schemas"]["Selector"][];
             hide?: components["schemas"]["Selector"][];
             order?: string[];
@@ -530,16 +549,16 @@ export interface components {
             /** @description The space between the two boxes; without it, the space between columns */
             gap?: number;
         } & (unknown | unknown | unknown | unknown);
-        StylesheetDetail: {
-            name: components["schemas"]["StylesheetName"];
-            stylesheet: components["schemas"]["Stylesheet"];
+        ViewFileDetail: {
+            name: components["schemas"]["ViewFileName"];
+            file: components["schemas"]["ViewFile"];
             text: string;
             version: components["schemas"]["Version"];
             problems?: components["schemas"]["Problem"][];
         };
-        StylesheetWrite: {
+        ViewFileWrite: {
             baseVersion: components["schemas"]["Version"];
-            stylesheet?: components["schemas"]["Stylesheet"];
+            file?: components["schemas"]["ViewFile"];
             text?: string;
         } & (unknown | unknown);
         ChangedEvent: {
@@ -576,7 +595,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description No such definition or stylesheet */
+        /** @description No such definition, view or stylesheet */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -598,8 +617,8 @@ export interface components {
     parameters: {
         /** @description The name of a statement of the package or of a dependency */
         DefinitionName: string;
-        /** @description The name of a stylesheet, its file name without `.yaml` */
-        StylesheetName: components["schemas"]["StylesheetName"];
+        /** @description The name of a file of `views/`, without `.yaml` */
+        ViewFileName: components["schemas"]["ViewFileName"];
         /** @description The version of the package that the edit was made against */
         BaseVersion: components["schemas"]["Version"];
     };
@@ -651,11 +670,14 @@ export interface operations {
     };
     getMap: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A stylesheet of `views/` or of the tool, to draw the view with in place of its own */
+                stylesheet?: string;
+            };
             header?: never;
             path: {
-                /** @description The name of a stylesheet, its file name without `.yaml` */
-                stylesheet: components["parameters"]["StylesheetName"];
+                /** @description The name of a view of `views/`, or `default` */
+                view: components["schemas"]["ViewFileName"];
             };
             cookie?: never;
         };
@@ -778,43 +800,43 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    getStylesheet: {
+    getViewFile: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The name of a stylesheet, its file name without `.yaml` */
-                stylesheet: components["parameters"]["StylesheetName"];
+                /** @description The name of a file of `views/`, without `.yaml` */
+                name: components["parameters"]["ViewFileName"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The stylesheet */
+            /** @description The file */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StylesheetDetail"];
+                    "application/json": components["schemas"]["ViewFileDetail"];
                 };
             };
             404: components["responses"]["NotFound"];
         };
     };
-    putStylesheet: {
+    putViewFile: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The name of a stylesheet, its file name without `.yaml` */
-                stylesheet: components["parameters"]["StylesheetName"];
+                /** @description The name of a file of `views/`, without `.yaml` */
+                name: components["parameters"]["ViewFileName"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StylesheetWrite"];
+                "application/json": components["schemas"]["ViewFileWrite"];
             };
         };
         responses: {
@@ -823,7 +845,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    deleteStylesheet: {
+    deleteViewFile: {
         parameters: {
             query: {
                 /** @description The version of the package that the edit was made against */
@@ -831,8 +853,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The name of a stylesheet, its file name without `.yaml` */
-                stylesheet: components["parameters"]["StylesheetName"];
+                /** @description The name of a file of `views/`, without `.yaml` */
+                name: components["parameters"]["ViewFileName"];
             };
             cookie?: never;
         };

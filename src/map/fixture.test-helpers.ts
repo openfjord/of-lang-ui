@@ -38,7 +38,9 @@ export function mapOf(
       );
   const packages = [...new Set(["@acme/platform", ...ids.map(([, p]) => p)])];
   return {
-    stylesheet: "default",
+    view: "default",
+    stylesheet: "flat",
+    renderer: "flat",
     title: "test",
     version: "1",
     packages: packages.map((name, i) => ({ name, own: i === 0, readme: "" })),
