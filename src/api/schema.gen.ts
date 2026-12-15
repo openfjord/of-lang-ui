@@ -145,6 +145,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The edits that undo and redo can take back or do again */
+        get: operations["getJournal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back the last edit of the app
+         * @description Puts back each file that the last edit wrote, as it was before the edit, and checks the package again. The edit can then be done again with redo. The server refuses with 409 when there is nothing to undo, or when a file changed since the edit; then the journal forgets the edits that can no longer be taken back.
+         */
+        post: operations["undoEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Do again the last edit that undo took back
+         * @description Writes each file as the edit wrote it, and checks the package again. A new edit of the app empties what redo can do. The server refuses with 409 when there is nothing to redo, or when a file changed since the undo; then the journal forgets what redo could do.
+         */
+        post: operations["redoEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -292,7 +349,6 @@ export interface components {
             file: string;
             tags: string[];
             future: boolean;
-            pending: boolean;
             /** @description The kind that a kind extends, which the layout puts above it */
             extends?: string;
             rows: components["schemas"]["Row"][];
@@ -490,6 +546,12 @@ export interface components {
             /** @description The version of the files now */
             version: components["schemas"]["Version"];
         };
+        Journal: {
+            /** @description The edits that undo can take back, the last one first, each as a short label such as `rename Book` */
+            undo: string[];
+            /** @description The edits that redo can do again, the next one first */
+            redo: string[];
+        };
         Error: {
             message: string;
             /** @description For text that the server cannot read as a statement or a file of views/ */
@@ -506,7 +568,6 @@ export interface components {
             file?: string;
             package?: string;
             future?: boolean;
-            pending?: boolean;
         };
         /** @description A view or a stylesheet, as language/reference/view.md tells. A view has `stylesheet`, `show`, `hide`, `order` and `groups`; a stylesheet has `extends`, `style` and `css`. Both have `is`, `title`, `description` and `anchors`; an anchor of a view is next to a box. */
         ViewFile: {
@@ -606,6 +667,15 @@ export interface components {
         };
         /** @description The files changed since `baseVersion` */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Conflict"];
+            };
+        };
+        /** @description There is nothing to undo or redo, or a file changed since the edit */
+        NotInJournal: {
             headers: {
                 [name: string]: unknown;
             };
@@ -863,6 +933,52 @@ export interface operations {
             200: components["responses"]["Edited"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journal"];
+                };
+            };
+        };
+    };
+    undoEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Edited"];
+            409: components["responses"]["NotInJournal"];
+        };
+    };
+    redoEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Edited"];
+            409: components["responses"]["NotInJournal"];
         };
     };
     streamEvents: {

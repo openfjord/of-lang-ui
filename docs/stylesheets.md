@@ -106,7 +106,6 @@ between braces:
 { file: defs/table.of.yaml }     # Table, DataClass and holdsData
 { package: "@acme/org" }         # Team, the one definition that the package uses from @acme/org
 { future: true }                 # each future statement
-{ pending: true }                # each definition that a pending change adds, removes or updates
 ```
 
 `action` and `actor` choose an action or an actor by its name, as `kind`

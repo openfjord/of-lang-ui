@@ -64,8 +64,10 @@ export function useEdit(): (what: string, run: () => Promise<EditAnswer>) => Pro
     }
     await queryClient.invalidateQueries();
     if (answer.error !== undefined) {
+      // A 409 is an edit made against files that changed meanwhile, or an undo or a redo that
+      // the journal cannot do; the server says which.
       const why =
-        answer.response.status === 409
+        answer.response.status === 409 && answer.error.message.startsWith("the files changed")
           ? "the files changed meanwhile; the map is read again, so try again"
           : answer.error.message;
       say({ kind: "error", text: `${what}: ${why}` });

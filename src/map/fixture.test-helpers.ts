@@ -14,7 +14,6 @@ export function box(
     file: `defs/${band}.of.yaml`,
     tags: [],
     future: false,
-    pending: false,
     ...(more.extends ? { extends: more.extends } : {}),
     rows: Array.from({ length: more.rows ?? 2 }, (_, i) => ({
       name: `field${i}`,

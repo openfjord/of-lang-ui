@@ -658,7 +658,6 @@ function BoxView({ box, rect, selected, related, detail, nameFont, ...handlers }
     selected ? "selected" : "",
     related ? "related" : "",
     box.future ? "future" : "",
-    box.pending ? "pending" : "",
     box.anchor ? "pinned" : "",
     box.style.color ? "colored" : "",
   ].join(" ");

@@ -311,6 +311,15 @@ textarea {
   font-size: 13px;
 }
 
+.undo-redo {
+  display: flex;
+  gap: 4px;
+}
+
+.undo-redo button {
+  font-size: 12px;
+}
+
 .badge {
   font-size: 12px;
 }

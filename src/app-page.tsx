@@ -16,6 +16,7 @@ import {
   usePinning,
   ViewFilePanel,
 } from "./panels";
+import { UndoRedo } from "./undo";
 
 export type Tab = "selected" | "view" | "stylesheet" | "add" | "problems";
 
@@ -113,6 +114,7 @@ export function AppPage() {
       <header className="bar">
         <strong className="mono">{p.name}</strong>
         <span className="muted">{p.packageVersion}</span>
+        <UndoRedo />
         <label className="picker" title="What the map shows">
           View{" "}
           <select
